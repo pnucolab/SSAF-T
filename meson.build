@@ -1,7 +1,7 @@
 project('ssaft', 'cpp',
   version: '0.1.0',
   license: 'BSD-3-Clause',
-  meson_version: '>= 0.64.0',
+  meson_version: '>= 1.1.0',   # the meson.options file is read only from 1.1 onward
   default_options: [
     'buildtype=release',
     'cpp_std=c++17',
