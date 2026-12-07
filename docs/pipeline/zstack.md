@@ -11,7 +11,6 @@ Only the imaging-based platforms provide a morphology stack; the array-based pla
 Stereo-seq) are two-dimensional and omit this stage.
 
 ::::{tab-set}
-:class: platform-tabs
 
 :::{tab-item} Xenium
 :sync: xenium

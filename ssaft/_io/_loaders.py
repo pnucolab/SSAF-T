@@ -15,8 +15,7 @@ the lightweight :meth:`GridDataset.from_sdata` view.
 
 Stereo-seq is deliberately absent. SAW deliveries, meaning GEF and ``*.tissue.gef``
 files, are read by ``spatialdata_io``, and the one-off MOSTA bin1 GEM and ssDNA reader
-lives beside the notebook that uses it, in ``notebooks/stereoseq_mosta.py``, rather
-than in this package.
+is not part of this package.
 """
 
 from __future__ import annotations

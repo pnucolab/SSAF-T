@@ -3110,13 +3110,16 @@ class Analysis(object):
         field against another's dictionary. The count mode ignores it: that field's
         kernel was fixed by :meth:`compute_vf`.
 
-        All other arguments are forwarded verbatim to
-        :meth:`_downsample_vector_impl` (see its docstring).
+        Every argument is listed below. The ones past ``gpu_device`` reach the backend
+        that runs -- :meth:`_downsample_vector_impl` in the transcript regime and
+        :func:`ssaft._count.select_vectors_from_image` in the count regime -- and each
+        entry says which regime reads it.
 
         Parameters
         ----------
         sdata : spatialdata.SpatialData, optional
-            Forwarded to the implementation (used when ``chunked=False``).
+            The SpatialData to sample. Used when ``chunked=False``; it must hold
+            ``images[image_key]``, and the transcripts in the transcript regime.
         z : {2, 3}
             **Required.** Dimensionality of the analysis, stored as ``self.n_dims`` and in
             the store as ``attrs['n_dims']``; :meth:`map_celltypes` builds its field in the
@@ -3125,10 +3128,10 @@ class Analysis(object):
             * ``2``: the original path, where the tissue mask comes from the 2D image in
               ``sdata.images[image_key]``, anchors sit on one plane and their vectors are
               a 2D KDE. Transcripts' z, if any, is ignored throughout.
-            * ``3``: every plane of ``sdata.images[images]`` is thresholded and sampled on
-              its own and each anchor's vector is the 3D KDE at its plane (see
-              :meth:`_select_vectors_3d`). Needs ``images``: a 2D image carries no depth,
-              so it cannot say where along z the tissue is.
+            * ``3``: every plane of ``sdata.images[image_key]`` is thresholded and sampled
+              on its own and each anchor's vector is the 3D KDE at its plane (see
+              :meth:`_select_vectors_3d`). It needs a 3D element there: a 2D image carries
+              no depth, so it cannot say where along z the tissue is.
         image_key : str, optional
             Key of the one image element the tissue mask is built from. It is resolved
             automatically when ``None``. With ``z=2`` that element is a 2D staining
@@ -3147,33 +3150,95 @@ class Analysis(object):
             If False, force CPU regardless of CUDA availability.
         gpu_device : str, default ``'cuda'``
             Torch device string, e.g. ``'cuda'``, ``'cuda:0'``, ``'cuda:1'``.
+        element_name : str, optional
+            Transcript regime. Name of the points element holding the molecules. It is
+            resolved automatically when ``None``.
+        n_samples : int, optional
+            Number of voxels to sample per ``block_um`` by ``block_um`` um block. In 3D
+            this is per block OF EACH IMAGING PLANE, so the total grows with the number
+            of planes; the default follows the dimensionality, being **10 for z=2 and 5
+            for z=3**. In the count regime it is an alias of ``n_samples_per_block``.
+        block_um : float, default 10
+            Side of the sampling block in um, which sets the sampling density.
+        bandwidth : float, default 2.5
+            Transcript regime. Kernel bandwidth in um, matched across kernels by variance
+            (see :doc:`the kernels page </pipeline/kernels>`). It MUST equal the
+            ``bandwidth`` later given to :meth:`map_celltypes`. The count regime ignores
+            it: that field's bandwidth was fixed by :meth:`compute_vf`.
+        sampling_distance : float, default 1.0
+            Transcript regime. Lattice spacing in um. It MUST equal the
+            ``sampling_distance`` later given to :meth:`map_celltypes`. Ignored in the
+            count regime, where the stored field's spacing is used.
+        kernel : str, default ``'gaussian'``
+            Transcript regime. One of :data:`ssaft._count.KDE_KERNELS`. It MUST match the
+            ``kernel`` later given to :meth:`map_celltypes`, as described above. Ignored
+            in the count regime.
+        prune_coefficient : float, default 4.3
+            Transcript regime. Truncation radius of the infinite-support kernels, in
+            units of the bandwidth.
+        revert_image : bool, default True
+            Background polarity of the staining image the tissue mask is built from.
+            ``True`` for bright-background / dark-tissue images such as H&E, where the
+            image is inverted (``255 - gray``) before Otsu thresholding. ``False`` for
+            dark-background / bright-tissue images such as DAPI, polyT or ssDNA, where the
+            grayscale is thresholded directly. A mismatch is the usual cause of anchors
+            landing outside the tissue.
+        intensity : {'luminance', 'max'}, default 'luminance'
+            How a multi-channel staining image is collapsed to a single-channel intensity
+            for the tissue mask. ``'luminance'`` (BT.601 weighting) suits brightfield and
+            H&E photographs. ``'max'`` (per-pixel channel maximum) suits fluorescence
+            composites such as CosMx CellComposite, where the tissue signal can sit almost
+            entirely in one channel (blue DAPI nuclei, say) and the luminance weighting
+            would crush it (blue weighted only 0.114).
+        otsu_mult : float, optional
+            Scale the automatically computed Otsu threshold by this factor. ``None`` (the
+            default) keeps the Otsu value as computed. It scales every per-image value:
+            the one image in 2D, each tile store when ``chunked=True`` (so their median
+            scales too), each plane in 3D. A value below 1 lowers the threshold and widens
+            the tissue mask -- on the mouse-kidney Xenium section ``0.6`` took the
+            threshold from 59.0 to 35.4, the mask from 12.0% to 23.3% of the lattice and
+            the anchor count from 258,582 to 502,339. It cannot be combined with
+            ``otsu_threshold``, which fixes the threshold outright.
+        otsu_threshold : float, optional
+            A fixed tissue-mask threshold, computed by Otsu's method when ``None``.
+        chunked : bool, default False
+            Transcript regime. Whether the input is a directory of tiles, processed one at
+            a time, rather than a single SpatialData. Used for sections whose transcripts
+            and images do not fit comfortably in memory.
+        sdata_dir : str or pathlib.Path, optional
+            Transcript regime, used when ``chunked=True``. Directory of ``*.zarr``
+            SpatialData tiles, as written by ``slice_spatialdata.py``; each must hold
+            ``images[image_key]``.
+        size_after_normalization : float, default 10
+            Total each vector is scaled to before the logarithm.
+        log_transform : bool, default True
+            Whether ``log1p`` is applied after normalization.
+        seed : int
+            Seed of the random number generator used for sampling.
+        filter_is_gene : bool, default True
+            Transcript regime. Whether to drop the features the points element marks as
+            not being genes, which is how the control probes are excluded.
+        genes : list[str], optional
+            Transcript regime. Restrict the vectors to these genes.
+        n_samples_per_block : int, default 3
+            Count regime. Number of pixels sampled per square block; ``n_samples`` is
+            accepted as an alias.
+        vf_norm_percentile : float, optional, default 25.0
+            Count regime. Percentile of the nonzero densities used as the keep threshold.
+            ``None`` uses the analytic form instead, scaled by ``norm_threshold_mult``.
+        norm_threshold_mult : float, default 2.0
+            Count regime. Multiplier for the analytic density threshold, used when
+            ``vf_norm_percentile`` is ``None``.
+        lookup_n_workers : int, optional
+            Count regime. Workers for the parallel tile lookup. Defaults to the analysis's
+            core count.
+        lookup_ram_gb : float, default 32.0
+            Count regime. Memory budget bounding how many tiles are decoded at once.
         **kwargs
-            Everything else is forwarded, unchanged, to the backend that runs:
-            :func:`ssaft._count.select_vectors_from_image` in the count regime and
-            :meth:`_downsample_vector_impl` in the transcript regime, where the full
-            list is documented. The ones asked for most often are chunked, sdata_dir,
-            n_samples, block_um, bandwidth and sampling_distance, plus:
-
-            otsu_mult : float, optional
-                Scale the automatically computed Otsu threshold by this factor.
-                ``None`` (default) keeps the Otsu value as computed; ``0.6``
-                lowers it to 60% and widens the tissue mask (every image in 2D,
-                every tile when chunked, every plane in 3D). Transcript mode only,
-                and not together with ``otsu_threshold``.
-            revert_image : bool, default True
-                Background polarity of the staining image used for the tissue
-                mask. ``True`` for bright-background / dark-tissue images such
-                as H&E (the image is inverted before Otsu thresholding).
-                ``False`` for dark-background / bright-tissue images such as
-                polyT (the grayscale is thresholded directly, no inversion).
-            intensity : {'luminance', 'max'}, default 'luminance'
-                How the RGB staining image is collapsed to a single-channel
-                intensity for the tissue mask. ``'luminance'`` (BT.601
-                weighting) suits brightfield / H&E photographs. ``'max'``
-                (per-pixel channel maximum) suits fluorescence composites
-                such as CosMx CellComposite, where the tissue signal can sit
-                almost entirely in one channel (e.g. blue DAPI nuclei) and
-                luminance would crush it (blue weighted only 0.114).
+            Anything else is forwarded unchanged to the backend that runs, where the
+            remaining arguments are documented:
+            :meth:`_downsample_vector_impl` in the transcript regime and
+            :func:`ssaft._count.select_vectors_from_image` in the count regime.
 
         """
         if z not in (2, 3):
@@ -5086,8 +5151,8 @@ class Analysis(object):
             # score sits on the clip floor, or the peak is not central). They are not
             # printed here: filtering is re-run often while tuning, and a per-celltype
             # complaint on every call trains the reader to skip the output. The same
-            # flags come back from marker_score_cutoffs, and notebooks/preview_hsm.py
-            # shows them next to the distribution they refer to, which is where the
+            # flags come back from marker_score_cutoffs, so a caller that wants them
+            # can show them next to the distribution they refer to, which is where the
             # decision is actually made.
             cutoffs, _notes = marker_score_cutoffs(
                 np.where(mask, celltype_maps, -1), ms, float(hsm_f))

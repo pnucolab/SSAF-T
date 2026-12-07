@@ -58,6 +58,6 @@ html_title = "SSAF-T"
 html_static_path = ["_static"]
 html_theme_options = {
     "source_repository": "https://github.com/pnucolab/SSAF-T",
-    "source_branch": "main",
+    "source_branch": "master",
     "source_directory": "docs/",
 }

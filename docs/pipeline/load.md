@@ -23,7 +23,6 @@ Select the platform below; the selection is retained across the pipeline pages (
 and the rest).
 
 ::::{tab-set}
-:class: platform-tabs
 
 :::{tab-item} Xenium
 :sync: xenium

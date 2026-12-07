@@ -5,15 +5,17 @@ to its full reference. Installation precedes a first run ([Installation](install
 result persists to one store, so a run may be interrupted and resumed between any two steps.
 
 ```{note}
-Illustrative end-to-end listing; the worked [notebooks](tutorials.md) are being rewritten. In
-ordinary use only the paths and the tissue string are changed.
+This listing follows the imaging-based path, whose parameters are the ones verified on the Xenium
+mouse kidney section. Array-based platforms (Visium HD, Stereo-seq) differ at steps 0 and 1 only;
+each stage page gives the per-platform call, and the [tutorials](tutorials.md) work one section of
+each modality through end to end. In ordinary use only the paths and the tissue string are changed.
 ```
 
-## 0. Load + vector field
+## 0. Load
 
-The platform output is read once and written to a SpatialData zarr, and the gene expression vector
-field is then built into a SSAF-T store. See [load](pipeline/load.md) and
-[field](pipeline/panel_vf.md).
+The platform output is read once and written to a SpatialData zarr, which every later stage reads
+back. On an imaging-based platform the gene expression vector field is not precomputed: it is built
+from the transcripts chunk by chunk inside the next two steps. See [load](pipeline/load.md).
 
 ```python
 import spatialdata as sd, spatialdata_io, ssaft
@@ -21,22 +23,32 @@ import spatialdata as sd, spatialdata_io, ssaft
 sdata = spatialdata_io.xenium("path/to/xenium_output")
 sdata.write("outputs/sample/ssaft_sdata.zarr")
 sdata = sd.read_zarr("outputs/sample/ssaft_sdata.zarr")
-
-ds = ssaft.Dataset("outputs/sample/ssaft_store")
-analysis = ssaft.Analysis(ds, ncores=30, verbose=True)
-analysis.compute_vf(sdata, panel=None, bandwidth_um=8.0, kernel="gaussian", device="cuda")
 ```
+
+An array-based platform (Visium HD, Stereo-seq) inserts one step here instead, selecting the gene
+panel and building the field into the store with `select_gene_panel` and `compute_vf` — see
+[gene panel + field](pipeline/panel_vf.md). A 3D run also builds the morphology z-stack first, as in
+[z-stack](pipeline/zstack.md).
 
 ## 1. Downsample
 
-The vector field is sampled at representative positions within the tissue mask. See
-[downsample](pipeline/downsample.md).
+The vector field is sampled at representative positions within the tissue mask, which is
+thresholded from the staining image named by `image_key` (`revert_image=False` because Xenium's
+morphology is bright nuclei on a dark background). See [downsample](pipeline/downsample.md).
 
 ```python
-adata = analysis.downsample_vector(sdata, z=2, n_samples=5, block_um=10,
-                                   bandwidth=2.5, sampling_distance=1.0,
-                                   kernel="gaussian", gpu_device="cuda")
+ds = ssaft.Dataset("outputs/sample/ssaft_store")
+analysis = ssaft.Analysis(ds, ncores=30, verbose=True)
+
+adata = analysis.downsample_vector(
+    sdata, z=2, image_key="morphology_focus", revert_image=False,
+    n_samples=5, block_um=10, bandwidth=2.5, sampling_distance=1.0,
+    kernel="gaussian", gpu_device="cuda")
 ```
+
+`kernel`, `bandwidth` and `sampling_distance` are repeated verbatim at step 4 below: on the
+imaging-based path the same kernel is applied to the representative vectors here and to the whole
+lattice there, so the two must agree.
 
 ## 2. Cluster
 

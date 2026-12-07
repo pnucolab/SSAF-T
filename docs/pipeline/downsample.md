@@ -12,7 +12,6 @@ analysis = ssaft.Analysis(ds, ncores=30, verbose=True)
 Select the platform below; the selection is retained across the pipeline pages.
 
 ::::{tab-set}
-:class: platform-tabs
 
 :::{tab-item} Xenium
 :sync: xenium
@@ -28,7 +27,7 @@ adata = analysis.downsample_vector(
 
 # 3D (tiled z-stack): z=3, otsu_mult=0.6 widens the mask over sparse interstitium
 adata = analysis.downsample_vector(
-    z=3, images="morphology_zstack", chunked=True, sdata_dir="outputs/sample/spatialdata_crops",
+    z=3, image_key="morphology_zstack", chunked=True, sdata_dir="outputs/sample/spatialdata_crops",
     n_samples=10, block_um=10, otsu_mult=0.6, revert_image=False,
     bandwidth=2.5, sampling_distance=1.0, kernel="gaussian", gpu_device="cuda")
 ```
@@ -49,7 +48,7 @@ adata = analysis.downsample_vector(
 
 # 3D: z=3 on the z-stack built in the z-stack stage; n_samples=10 per plane (verified, mouse liver)
 adata = analysis.downsample_vector(
-    z=3, images="<zstack key>", chunked=True, sdata_dir="outputs/sample/spatialdata_crops",
+    z=3, image_key="<zstack key>", chunked=True, sdata_dir="outputs/sample/spatialdata_crops",
     n_samples=10, block_um=10, revert_image=False,
     bandwidth=2.5, sampling_distance=1.0, kernel="gaussian", gpu_device="cuda")
 ```

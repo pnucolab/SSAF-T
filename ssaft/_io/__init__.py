@@ -9,8 +9,7 @@ that maps image pixels to world micrometres. The count backend, for example
 :meth:`ssaft.GridDataset.from_sdata` view.
 
 Stereo-seq is deliberately not covered here. SAW output is read by ``spatialdata_io``,
-and the MOSTA bin1 GEM reader ships beside the notebook that uses it, in
-``notebooks/stereoseq_mosta.py``.
+and the one-off MOSTA bin1 GEM reader is not part of this package.
 
 Transcript platforms such as Xenium, MERSCOPE and CosMx flow through their own
 SpatialData of points and images instead. In both cases the finished cell-type map is

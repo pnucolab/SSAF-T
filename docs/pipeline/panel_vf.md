@@ -12,7 +12,6 @@ rasterises the bin counts, blurs every panel gene with the kernel, and stores th
 Select the platform below; the selection is retained across the pipeline pages.
 
 ::::{tab-set}
-:class: platform-tabs
 
 :::{tab-item} Visium HD
 :sync: visiumhd

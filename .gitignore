@@ -23,7 +23,7 @@ builddir/
 .env
 !*.example.env
 
-# datasets are never committed — they live outside the repo and notebooks reference them by path
+# datasets are never committed — they live outside the repo and are referenced by path
 *.h5ad
 *.npz
 *.zarr/
@@ -33,7 +33,7 @@ data/
 .DS_Store
 
 # tutorial outputs (symlinked out of the repo when executed)
-notebooks/outputs
+docs/notebooks/outputs
 docs/_build/
 
 # local Sphinx dev preview (built outside docs/)

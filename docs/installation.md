@@ -124,17 +124,20 @@ CUDA device numbering in PyTorch follows PCI bus order and may differ from the o
 ## 5. Register CeLLMan with the language-model host
 
 The annotation stage is run by a language-model host (Claude Code or Codex) rather than by Python.
-Copy the skill and **both** agents from the submodule. Both are required, because annotation runs as a
-three-judge ensemble by default: `annotate-lead` owns the run and adjudicates, and three
-`annotate-expert` judges supply the independent judgments it merges. With `annotate-lead` absent the
-host cannot start it and the run falls back to a single judgment.
+Copy **both skills and both agents** from the submodule. The two agents are both required, because
+annotation runs as a three-judge ensemble by default: `annotate-lead` owns the run and
+adjudicates, and three `annotate-expert` judges supply the independent judgments it merges. With
+`annotate-lead` absent the host cannot start it and the run falls back to a single judgment.
+`annotate-reference-mode` is a skill of its own, read in place of `annotate-mode` when an answer
+key of expected cell types is supplied
+([Annotate / Reference mode](pipeline/annotate.md#reference-mode)).
 
 ::::{tab-set}
 
 :::{tab-item} Claude Code
 ```bash
 mkdir -p .claude/skills .claude/agents
-cp -r SSAF-T/CeLLMan/skills/annotate-mode .claude/skills/
+cp -r SSAF-T/CeLLMan/skills/annotate-mode SSAF-T/CeLLMan/skills/annotate-reference-mode .claude/skills/
 cp SSAF-T/CeLLMan/agents/annotate-expert.md SSAF-T/CeLLMan/agents/annotate-lead.md .claude/agents/
 ```
 :::
@@ -142,7 +145,7 @@ cp SSAF-T/CeLLMan/agents/annotate-expert.md SSAF-T/CeLLMan/agents/annotate-lead.
 :::{tab-item} Codex
 ```bash
 mkdir -p .agents/skills .codex/agents
-cp -r SSAF-T/CeLLMan/skills/annotate-mode .agents/skills/
+cp -r SSAF-T/CeLLMan/skills/annotate-mode SSAF-T/CeLLMan/skills/annotate-reference-mode .agents/skills/
 cp SSAF-T/CeLLMan/agents/annotate-expert.toml SSAF-T/CeLLMan/agents/annotate-lead.toml .codex/agents/
 printf '\n[sandbox_workspace_write]\nnetwork_access = true\n' >> .codex/config.toml
 ```

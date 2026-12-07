@@ -244,8 +244,9 @@ sdata.write_element(new)
 ```
 
 An element already in the zarr cannot be overwritten in place: `delete_element_from_disk` has to
-remove the previous copy first, which is what the reproduction scripts under `notebooks/` do when a
-stage is run again.
+remove the previous copy first, which is what the scripts of the
+[reproducibility repository](https://github.com/pnucolab/SSAF-T-reproducibility) do when a stage is
+run again.
 
 Ref: [outputs](../outputs.md).
 

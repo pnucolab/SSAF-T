@@ -64,9 +64,9 @@ Applies to
 Asked
 : no (set from the image choices made for downsampling)
 
-Images to retain in every tile. It must include the images from which the downsampling thresholds are
-computed: the 2D image (`image_key`) in two dimensions, and the z-stack (`images`) in three — see
-{py:meth}`~ssaft.Analysis.downsample_vector`.
+Images to retain in every tile. It must include the images from which the downsampling
+thresholds are computed: the 2D image in two dimensions and the z-stack in three, both named by
+`image_key` — see {py:meth}`~ssaft.Analysis.downsample_vector`.
 
 ### --keep-points
 

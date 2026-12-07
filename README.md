@@ -8,7 +8,7 @@ kernel-density vector field and cell identity is inferred from mRNA signals alon
 no neighborhood aggregation.
 
 The annotation step is agentic and ships as its own repository,
-[**CeLLMan**](https://github.com/pnucolab/CeLLMan), linked here as the [`CeLLMan/`](CeLLMan)
+[**CeLLMan**](https://github.com/pnucolab/CeLLMan), linked here as the `CeLLMan/`
 submodule: one specialized agent per organism and organ mines PubMed into a knowledge graph of
 cell-type marker genes and infers cell identity from the sampled mRNA signals.
 
@@ -34,8 +34,12 @@ uv pip install ./SSAF-T
 ```
 
 ```bash
-# same as above, plus GPU acceleration.
-uv pip install './SSAF-T[gpu]'
+# same as above, plus GPU acceleration. The RAPIDS and torch wheels are not on plain PyPI,
+# so the extra indexes are required.
+uv pip install './SSAF-T[gpu]' \
+    --index-strategy unsafe-best-match \
+    --extra-index-url https://pypi.nvidia.com \
+    --extra-index-url https://download.pytorch.org/whl/cu128
 ```
 
 Either command builds the C extension, and the default build enables AVX-512 on any x86_64 host
@@ -55,22 +59,25 @@ The package is imported as `ssaft`:
 import ssaft
 ```
 
-Then register the annotation skill and the expert agent with your LLM host. Both live in the
+Then register the annotation skills and agents with your LLM host. All of them live in the
 `CeLLMan/` submodule — if you cloned without `--recurse-submodules`, run
-`git submodule update --init` first.
+`git submodule update --init` first. Both agents are needed, because annotation runs as a
+three-judge ensemble by default: `annotate-lead` owns the run and `annotate-expert` supplies the
+judgments. `annotate-reference-mode` is a separate skill, used when an answer key of expected cell
+types is supplied.
 
 ```bash
 # claude code
 mkdir -p .claude/skills .claude/agents
-cp -r SSAF-T/CeLLMan/skills/annotate-mode .claude/skills/
-cp SSAF-T/CeLLMan/agents/annotate-expert.md .claude/agents/
+cp -r SSAF-T/CeLLMan/skills/annotate-mode SSAF-T/CeLLMan/skills/annotate-reference-mode .claude/skills/
+cp SSAF-T/CeLLMan/agents/annotate-expert.md SSAF-T/CeLLMan/agents/annotate-lead.md .claude/agents/
 ```
 
 ```bash
 # codex
 mkdir -p .agents/skills .codex/agents
-cp -r SSAF-T/CeLLMan/skills/annotate-mode .agents/skills/
-cp SSAF-T/CeLLMan/agents/annotate-expert.toml .codex/agents/
+cp -r SSAF-T/CeLLMan/skills/annotate-mode SSAF-T/CeLLMan/skills/annotate-reference-mode .agents/skills/
+cp SSAF-T/CeLLMan/agents/annotate-expert.toml SSAF-T/CeLLMan/agents/annotate-lead.toml .codex/agents/
 printf '\n[sandbox_workspace_write]\nnetwork_access = true\n' >> .codex/config.toml
 ```
 
@@ -92,13 +99,12 @@ per data modality:
 The notebook each one is written from is under [`docs/notebooks/`](docs/notebooks). It begins with
 the commands that download its public dataset, so the example can be run start to finish.
 
-[`notebooks/`](notebooks) is something else: the scripts that reproduce the figure panels of the
-paper, one directory per dataset. Each holds a `run_ssaft.py` for the run itself and numbered
-scripts for the panels that dataset contributes, reading nothing but the SSAF-T output and the
-files the original authors published.
+The scripts that reproduce the figure panels of the paper are a separate repository,
+[**SSAF-T-reproducibility**](https://github.com/pnucolab/SSAF-T-reproducibility).
 
 For how to phrase the prompt that starts an annotation run, see
-[`CeLLMan/CALLER_PROMPT_GUIDE.md`](CeLLMan/CALLER_PROMPT_GUIDE.md).
+[`CALLER_PROMPT_GUIDE.md`](https://github.com/pnucolab/CeLLMan/blob/master/CALLER_PROMPT_GUIDE.md)
+in the CeLLMan repository (`CeLLMan/CALLER_PROMPT_GUIDE.md` once the submodule is checked out).
 
 ---
 
